@@ -425,51 +425,34 @@ if not UtilityNet then
     error("Please load the utility_lib before utility_objectify!")
 end
 
-local spawnedOn = {}
-
-RegisterNetEvent("utility_objectify:EntitySpawned", function(id)
-    local source = source
-
-    if not Entities:get(id) then
-        return
-    end
-
-    spawnedOn[id] = spawnedOn[id] or {}
-    spawnedOn[id][source] = true
-end)
-
-RegisterNetEvent("utility_objectify:EntityDespawned", function(id)
-    local source = source
-
-    if spawnedOn[id] then
-        spawnedOn[id][source] = nil
-    end
-end)
-
-AddEventHandler("playerDropped", function()
-    local source = source
-
-    for _, clients in pairs(spawnedOn) do
-        clients[source] = nil
-    end
-end)
-
 local function findListeners(id, cid)
-    local clients = spawnedOn[id]
-    if not clients then
+    local listeners = exports["utility_lib"]:GetEntityListeners(id)
+    if not listeners or #listeners == 0 then
         return nil
     end
 
     if cid ~= -1 then
-        return clients[cid] and cid or nil
+        for _, listener in ipairs(listeners) do
+            if tonumber(listener) == cid then
+                return cid
+            end
+        end
+
+        return nil
     end
 
     local targets = {}
-    for client in pairs(clients) do
-        targets[#targets + 1] = client
+    local added = {}
+    for _, listener in ipairs(listeners) do
+        local client = tonumber(listener)
+
+        if not added[client] then
+            added[client] = true
+            targets[#targets + 1] = client
+        end
     end
 
-    return #targets > 0 and targets or nil
+    return targets
 end
 
 local function waitForListeners(id, cid, timeout = 5000)
@@ -656,8 +639,7 @@ class BaseEntity {
     
     destroy = function()
         Entities:remove(self)
-        spawnedOn[self.id] = nil
-        
+
         self:callOnAll("OnDestroy")
 
         if self.id and UtilityNet.DoesUNetIdExist(self.id) then

@@ -638,10 +638,6 @@ class BaseEntity {
     end,
 
     _AfterOnSpawn = function()
-        if not self.isPlugin then
-            TriggerServerEvent("utility_objectify:EntitySpawned", self.id)
-        end
-
         local function onStateChange(listeners, value, initial)
             for _, data in pairs(listeners) do
                 if data.value ~= nil then
@@ -691,7 +687,6 @@ class BaseEntity {
 
         if not self.isPlugin then
             Entities:remove(self)
-            TriggerServerEvent("utility_objectify:EntityDespawned", self.id)
         end
     end,
 
@@ -828,7 +823,7 @@ class BaseEntityOneSync extends BaseEntity {
         end
 
         local params = attached.params
-        local bone = params.bone
+        local bone = params.bone or 0
 
         if params.boneServer and params.boneServer > 0 then
             bone = IsEntityAPed(target) and GetPedBoneIndex(target, params.boneServer) or GetEntityBoneIndexByName(target, params.boneServer)
@@ -993,6 +988,19 @@ local objectScripts = {}
 local registeredObjects = {}
 local tempObjectsProperties = {} -- Used to store temporary object properties for later instantiation
 local customHooks = {}
+local globalEventModels = {}
+
+-- OnRegister/OnUnregister run from EntityCreated/RequestDeletion, so models using them must be notified even to far players
+local function FlagModelIfUsesRegisterHooks(hashmodel, script)
+    local prototype = script.__prototype
+
+    if globalEventModels[hashmodel] or not (prototype.OnRegister or prototype.OnUnregister) then
+        return
+    end
+
+    globalEventModels[hashmodel] = true
+    UtilityNet.SetModelGlobalEvents(hashmodel)
+end
 
 local function GetScriptsForModel(model)
     return modelScripts[model]
@@ -1260,6 +1268,8 @@ function RegisterObjectScript(model, name, script)
             name = name
         })
     end
+
+    FlagModelIfUsesRegisterHooks(hashmodel, script)
 
     -- Register script for already spawned objects
     local scriptIndex = #modelScripts[hashmodel]

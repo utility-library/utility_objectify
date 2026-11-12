@@ -640,10 +640,6 @@ children_mt = {
     end, {args={},name="_BeforeOnSpawn",}),
 
     _AfterOnSpawn = leap.registerfunc(function(self)
-        if not self.isPlugin then
-            TriggerServerEvent("utility_objectify:EntitySpawned", self.id)
-        end
-
         local  onStateChange = leap.registerfunc(function(listeners, value, initial)
             for _, data in pairs(listeners) do
                 if data.value ~= nil then
@@ -693,7 +689,6 @@ children_mt = {
 
         if not self.isPlugin then
             Entities:remove(self)
-            TriggerServerEvent("utility_objectify:EntityDespawned", self.id)
         end
     end, {args={},name="_AfterOnDestroy",}),
 
@@ -830,7 +825,7 @@ _leap_internal_classBuilder("BaseEntityOneSync",{
         end
 
         local params = attached.params
-        local bone = params.bone
+        local bone = params.bone or 0
 
         if params.boneServer and params.boneServer > 0 then
             bone = IsEntityAPed(target) and GetPedBoneIndex(target, params.boneServer) or GetEntityBoneIndexByName(target, params.boneServer)
@@ -995,6 +990,19 @@ local objectScripts = {}
 local registeredObjects = {}
 local tempObjectsProperties = {}          
 local customHooks = {}
+local globalEventModels = {}
+
+               
+local  FlagModelIfUsesRegisterHooks = leap.registerfunc(function(hashmodel, script)
+    local prototype = script.__prototype
+
+    if globalEventModels[hashmodel] or not (prototype.OnRegister or prototype.OnUnregister) then
+        return
+    end
+
+    globalEventModels[hashmodel] = true
+    UtilityNet.SetModelGlobalEvents(hashmodel)
+end, {args={{name = "hashmodel"},{name = "script"},},name="FlagModelIfUsesRegisterHooks",})
 
 local  GetScriptsForModel = leap.registerfunc(function(model)
     return modelScripts[model]
@@ -1262,6 +1270,8 @@ RegisterObjectScript = leap.registerfunc(function(model, name, script)
             name = name
         })
     end
+
+    FlagModelIfUsesRegisterHooks(hashmodel, script)
 
           
     local scriptIndex = #modelScripts[hashmodel]
@@ -1582,51 +1592,34 @@ if not UtilityNet then
     error("Please load the utility_lib before utility_objectify!")
 end
 
-local spawnedOn = {}
-
-RegisterNetEvent("utility_objectify:EntitySpawned", function(id)
-    local source = source
-
-    if not Entities:get(id) then
-        return
-    end
-
-    spawnedOn[id] = spawnedOn[id] or {}
-    spawnedOn[id][source] = true
-end)
-
-RegisterNetEvent("utility_objectify:EntityDespawned", function(id)
-    local source = source
-
-    if spawnedOn[id] then
-        spawnedOn[id][source] = nil
-    end
-end)
-
-AddEventHandler("playerDropped", function()
-    local source = source
-
-    for _, clients in pairs(spawnedOn) do
-        clients[source] = nil
-    end
-end)
-
 local  findListeners = leap.registerfunc(function(id, cid)
-    local clients = spawnedOn[id]
-    if not clients then
+    local listeners = exports["utility_lib"]:GetEntityListeners(id)
+    if not listeners or #listeners == 0 then
         return nil
     end
 
     if cid ~= -1 then
-        return clients[cid] and cid or nil
+        for _, listener in ipairs(listeners) do
+            if tonumber(listener) == cid then
+                return cid
+            end
+        end
+
+        return nil
     end
 
     local targets = {}
-    for client in pairs(clients) do
-        targets[#targets + 1] = client
+    local added = {}
+    for _, listener in ipairs(listeners) do
+        local client = tonumber(listener)
+
+        if not added[client] then
+            added[client] = true
+            targets[#targets + 1] = client
+        end
     end
 
-    return #targets > 0 and targets or nil
+    return targets
 end, {args={{name = "id"},{name = "cid"},},name="findListeners",has_return=true,})
 
 local  waitForListeners = leap.registerfunc(function(id, cid, timeout)if timeout == nil then timeout = 5000 end;
@@ -1813,8 +1806,7 @@ local EMPTY_CHILDREN = {}
     
     destroy = leap.registerfunc(function(self)
         Entities:remove(self)
-        spawnedOn[self.id] = nil
-        
+
         self:callOnAll("OnDestroy")
 
         if self.id and UtilityNet.DoesUNetIdExist(self.id) then

@@ -638,10 +638,6 @@ children_mt = {
     end, {args={},name="_BeforeOnSpawn",}),
 
     _AfterOnSpawn = leap.registerfunc(function(self)
-        if not self.isPlugin then
-            TriggerServerEvent("utility_objectify:EntitySpawned", self.id)
-        end
-
         local  onStateChange = leap.registerfunc(function(listeners, value, initial)
             for _, data in pairs(listeners) do
                 if data.value ~= nil then
@@ -691,7 +687,6 @@ children_mt = {
 
         if not self.isPlugin then
             Entities:remove(self)
-            TriggerServerEvent("utility_objectify:EntityDespawned", self.id)
         end
     end, {args={},name="_AfterOnDestroy",}),
 
@@ -828,7 +823,7 @@ _leap_internal_classBuilder("BaseEntityOneSync",{
         end
 
         local params = attached.params
-        local bone = params.bone
+        local bone = params.bone or 0
 
         if params.boneServer and params.boneServer > 0 then
             bone = IsEntityAPed(target) and GetPedBoneIndex(target, params.boneServer) or GetEntityBoneIndexByName(target, params.boneServer)
@@ -993,6 +988,19 @@ local objectScripts = {}
 local registeredObjects = {}
 local tempObjectsProperties = {}          
 local customHooks = {}
+local globalEventModels = {}
+
+               
+local  FlagModelIfUsesRegisterHooks = leap.registerfunc(function(hashmodel, script)
+    local prototype = script.__prototype
+
+    if globalEventModels[hashmodel] or not (prototype.OnRegister or prototype.OnUnregister) then
+        return
+    end
+
+    globalEventModels[hashmodel] = true
+    UtilityNet.SetModelGlobalEvents(hashmodel)
+end, {args={{name = "hashmodel"},{name = "script"},},name="FlagModelIfUsesRegisterHooks",})
 
 local  GetScriptsForModel = leap.registerfunc(function(model)
     return modelScripts[model]
@@ -1260,6 +1268,8 @@ RegisterObjectScript = leap.registerfunc(function(model, name, script)
             name = name
         })
     end
+
+    FlagModelIfUsesRegisterHooks(hashmodel, script)
 
           
     local scriptIndex = #modelScripts[hashmodel]
