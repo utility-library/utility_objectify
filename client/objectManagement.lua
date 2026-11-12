@@ -5,6 +5,19 @@ local objectScripts = {}
 local registeredObjects = {}
 local tempObjectsProperties = {} -- Used to store temporary object properties for later instantiation
 local customHooks = {}
+local globalEventModels = {}
+
+-- OnRegister/OnUnregister run from EntityCreated/RequestDeletion, so models using them must be notified even to far players
+local function FlagModelIfUsesRegisterHooks(hashmodel, script)
+    local prototype = script.__prototype
+
+    if globalEventModels[hashmodel] or not (prototype.OnRegister or prototype.OnUnregister) then
+        return
+    end
+
+    globalEventModels[hashmodel] = true
+    UtilityNet.SetModelGlobalEvents(hashmodel)
+end
 
 local function GetScriptsForModel(model)
     return modelScripts[model]
@@ -272,6 +285,8 @@ function RegisterObjectScript(model, name, script)
             name = name
         })
     end
+
+    FlagModelIfUsesRegisterHooks(hashmodel, script)
 
     -- Register script for already spawned objects
     local scriptIndex = #modelScripts[hashmodel]

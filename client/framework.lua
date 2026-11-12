@@ -215,10 +215,6 @@ class BaseEntity {
     end,
 
     _AfterOnSpawn = function()
-        if not self.isPlugin then
-            TriggerServerEvent("utility_objectify:EntitySpawned", self.id)
-        end
-
         local function onStateChange(listeners, value, initial)
             for _, data in pairs(listeners) do
                 if data.value ~= nil then
@@ -268,7 +264,6 @@ class BaseEntity {
 
         if not self.isPlugin then
             Entities:remove(self)
-            TriggerServerEvent("utility_objectify:EntityDespawned", self.id)
         end
     end,
 
@@ -405,7 +400,7 @@ class BaseEntityOneSync extends BaseEntity {
         end
 
         local params = attached.params
-        local bone = params.bone
+        local bone = params.bone or 0
 
         if params.boneServer and params.boneServer > 0 then
             bone = IsEntityAPed(target) and GetPedBoneIndex(target, params.boneServer) or GetEntityBoneIndexByName(target, params.boneServer)
