@@ -151,7 +151,7 @@ children_mt = {
     end
 }
 
-@skipSerialize({"main", "isPlugin", "plugins", "server", "listenedStates"})
+@skipSerialize({"main", "isPlugin", "plugins", "server", "__listenedStates"})
 class BaseEntity {
     server = nil,
     children = nil,
@@ -227,15 +227,15 @@ class BaseEntity {
             end
         end
 
-        if self.listenedStates and next(self.listenedStates) then
-            for key, listeners in pairs(self.listenedStates) do
+        if self.__listenedStates and next(self.__listenedStates) then
+            for key, listeners in pairs(self.__listenedStates) do
                 Citizen.CreateThread(function()
                     onStateChange(listeners, self.state[key], true)
                 end)
             end
 
             self.__stateChangeHandler = UtilityNet.AddStateBagChangeHandler(self.id, function(key, value)
-                local listeners = self.listenedStates[key]
+                local listeners = self.__listenedStates[key]
 
                 if listeners then
                     onStateChange(listeners, value, false)

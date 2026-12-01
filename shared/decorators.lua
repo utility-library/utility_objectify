@@ -82,15 +82,15 @@ function object(_class, _model)
 end
 
 function state(self, fn, key, value)
-    if not self.listenedStates then
-        self.listenedStates = {}
+    if not self.__listenedStates then
+        self.__listenedStates = {}
     end
 
-    if not self.listenedStates[key] then
-        self.listenedStates[key] = {}
+    if not self.__listenedStates[key] then
+        self.__listenedStates[key] = {}
     end
 
-    table.insert(self.listenedStates[key], {
+    table.insert(self.__listenedStates[key], {
         fn = fn,
         value = value
     })
