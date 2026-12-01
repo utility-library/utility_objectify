@@ -83,15 +83,15 @@ function object(_class, _model)
 end
 
 function state(self, fn, key, value)
-    if not self.listenedStates then
-        self.listenedStates = {}
+    if not self.__listenedStates then
+        self.__listenedStates = {}
     end
 
-    if not self.listenedStates[key] then
-        self.listenedStates[key] = {}
+    if not self.__listenedStates[key] then
+        self.__listenedStates[key] = {}
     end
 
-    table.insert(self.listenedStates[key], {
+    table.insert(self.__listenedStates[key], {
         fn = fn,
         value = value
     })
@@ -576,7 +576,7 @@ children_mt = {
     end
 }
 
-@skipSerialize({"main", "isPlugin", "plugins", "server", "listenedStates"})
+@skipSerialize({"main", "isPlugin", "plugins", "server", "__listenedStates"})
 class BaseEntity {
     server = nil,
     children = nil,
@@ -652,15 +652,15 @@ class BaseEntity {
             end
         end
 
-        if self.listenedStates and next(self.listenedStates) then
-            for key, listeners in pairs(self.listenedStates) do
+        if self.__listenedStates and next(self.__listenedStates) then
+            for key, listeners in pairs(self.__listenedStates) do
                 Citizen.CreateThread(function()
                     onStateChange(listeners, self.state[key], true)
                 end)
             end
 
             self.__stateChangeHandler = UtilityNet.AddStateBagChangeHandler(self.id, function(key, value)
-                local listeners = self.listenedStates[key]
+                local listeners = self.__listenedStates[key]
 
                 if listeners then
                     onStateChange(listeners, value, false)

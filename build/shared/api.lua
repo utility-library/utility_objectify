@@ -83,15 +83,15 @@ object = leap.registerfunc(function(_class, _model)
 end, "object|_class,_model|")
 
 state = leap.registerfunc(function(self, fn, key, value)
-    if not self.listenedStates then
-        self.listenedStates = {}
+    if not self.__listenedStates then
+        self.__listenedStates = {}
     end
 
-    if not self.listenedStates[key] then
-        self.listenedStates[key] = {}
+    if not self.__listenedStates[key] then
+        self.__listenedStates[key] = {}
     end
 
-    table.insert(self.listenedStates[key], {
+    table.insert(self.__listenedStates[key], {
         fn = fn,
         value = value
     })
@@ -652,15 +652,15 @@ children_mt = {
             end
         end, "onStateChange|listeners,value,initial|")
 
-        if self.listenedStates and next(self.listenedStates) then
-            for key, listeners in pairs(self.listenedStates) do
+        if self.__listenedStates and next(self.__listenedStates) then
+            for key, listeners in pairs(self.__listenedStates) do
                 Citizen.CreateThread(leap.registerfunc(function()
                     onStateChange(listeners, self.state[key], true)
                 end, tostring("Citizen.CreateThread").."||"))
             end
 
             self.__stateChangeHandler = UtilityNet.AddStateBagChangeHandler(self.id, leap.registerfunc(function(key, value)
-                local listeners = self.listenedStates[key]
+                local listeners = self.__listenedStates[key]
 
                 if listeners then
                     onStateChange(listeners, value, false)
@@ -781,7 +781,7 @@ children_mt = {
 
         return not self.__destroyed and DoesEntityExist(self.obj)
     end, "isAlive||r"),
-}, {});BaseEntity = skipSerialize(BaseEntity, {"main", "isPlugin", "plugins", "server", "listenedStates"}) or BaseEntity;table.insert(BaseEntity.__prototype._leap_internal_decorators, {name = "_OnParentChange", decoratorName = "state", args = {"parent"}});table.insert(BaseEntity.__prototype._leap_internal_decorators, {name = "_OnRootChange", decoratorName = "state", args = {"root"}});
+}, {});BaseEntity = skipSerialize(BaseEntity, {"main", "isPlugin", "plugins", "server", "__listenedStates"}) or BaseEntity;table.insert(BaseEntity.__prototype._leap_internal_decorators, {name = "_OnParentChange", decoratorName = "state", args = {"parent"}});table.insert(BaseEntity.__prototype._leap_internal_decorators, {name = "_OnRootChange", decoratorName = "state", args = {"root"}});
 
 _leap_internal_classBuilder("BaseEntityOneSync",{
     constructor = leap.registerfunc(function(self)
